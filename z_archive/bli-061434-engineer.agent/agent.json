@@ -1,0 +1,9 @@
+{
+  "format": "fx-agent",
+  "version": 1,
+  "stamp": "2026-12-17-143428+0800",
+  "name": "bli-061434-engineer",
+  "role": "coding",
+  "starter": "misk/queue-tool",
+  "started": "2026-12-17T14:34:28+08:00"
+}

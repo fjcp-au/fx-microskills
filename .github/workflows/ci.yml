@@ -1,0 +1,55 @@
+name: ci
+
+# Started by hand only: Actions tab, "Run workflow".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-26
+    env:
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+      - name: Install Python
+        run: uv python install 3.14.3
+      # tests/test_shipped_config.py runs the real fx-microharness; pinned to the version the suite is tested with
+      - name: Install fx-microharness
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/miha" "$RUNNER_TEMP/bin"
+          gh release download v3.117.1 --repo fjcp-au/fx-microharness --dir "$RUNNER_TEMP/miha"
+          (cd "$RUNNER_TEMP/miha" && shasum -a 256 -c SHA256SUMS && tar xzf fx-microharness-3.117.1-aarch64-apple-darwin.tar.gz)
+          cp -R "$RUNNER_TEMP/miha/." "$RUNNER_TEMP/bin/"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # tests/test_mail_wrappers.py checks every flag the mail wrappers pass against the real fx-macromail; a skip fails the job
+      - name: Install fx-macromail
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mama"
+          gh release download v3.21.0 --repo fjcp-au/fx-macromail --dir "$RUNNER_TEMP/mama"
+          (cd "$RUNNER_TEMP/mama" && shasum -a 256 -c SHA256SUMS)
+          uv tool install "$RUNNER_TEMP/mama/fx_macromail-3.21.0-py3-none-any.whl"
+          echo "$(uv tool dir --bin)" >> "$GITHUB_PATH"
+      - name: Make tmp
+        run: mkdir -p tmp
+      - name: Sync
+        run: uv sync --locked
+      # one job covers every test, each result shown as it ends; -rs lists the skips
+      - name: Tests
+        run: uv run pytest -v -rs 2>&1 | tee tmp/pytest.log
+        shell: bash
+      - name: Fail on any skipped test
+        run: |
+          if grep -E '^SKIPPED|[0-9]+ skipped' tmp/pytest.log; then
+            echo "a test was skipped"
+            exit 1
+          fi

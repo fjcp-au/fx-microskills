@@ -1,0 +1,13 @@
+.DS_Store
+__pycache__/
+
+tmp/
+worktrees/
+.envrc
+.microspace/mail
+
+**/*.agent/conversation/
+**/*.agent/shells.json*
+**/*.agent/stopped.json*
+**/*.agent/reminders.json*
+**/*.agent/*.lock

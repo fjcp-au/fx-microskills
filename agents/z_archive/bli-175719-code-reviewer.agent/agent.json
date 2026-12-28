@@ -1,0 +1,9 @@
+{
+  "format": "fx-agent",
+  "version": 1,
+  "stamp": "2026-12-18-055701+0800",
+  "name": "bli-175719-code-reviewer",
+  "role": "review",
+  "starter": "misk/queue-tool",
+  "started": "2026-12-18T05:57:01+08:00"
+}

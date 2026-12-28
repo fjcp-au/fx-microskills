@@ -1,0 +1,318 @@
+# fx-microharness 3.108.6 shipped defaults, sha256 f88581b60bced0149dd29d8bcb6ba03bc542d273e56b1529ee1656bd7cfc6dfa --- do not edit: put changes in microspace.local.toml
+# THIS IS A SHIPPED FILE. DO NOT EDIT IT: PUT YOUR CHANGES IN microspace.local.toml.
+
+format  = "fx-microspace-config"
+version = 2
+
+[inference]
+provider           = "claude-code"
+tier               = "medium"
+emergency-provider = "fireworks"
+emergency-tier     = "small"
+
+
+[inference.providers.anthropic]
+protocol             = "anthropic-messages"
+auth                 = "x-api-key"
+api-url              = "https://api.anthropic.com/v1/messages"
+anthropic-max-tokens = 32000
+anthropic-effort     = "medium"
+prompt-cache-ttl     = "1h"
+default-model        = "sonnet"
+
+[inference.providers.anthropic.tiers]
+large  = { model = "opus",   effort = "medium" }
+medium = { model = "sonnet", effort = "medium" }
+small  = { model = "haiku",  effort = "low"    }
+
+[inference.providers.anthropic.models]
+haiku  = { id = "claude-haiku-5-5"  }
+sonnet = { id = "claude-sonnet-5-5" }
+opus   = { id = "claude-opus-5-5"   }
+
+
+[inference.providers.anthropic2]
+protocol             = "anthropic-messages"
+display-name         = "anthropic2"
+auth                 = "x-api-key"
+api-url              = "https://api.anthropic.com/v1/messages"
+anthropic-max-tokens = 32000
+anthropic-effort     = "medium"
+prompt-cache-ttl     = "1h"
+default-model        = "sonnet"
+
+[inference.providers.anthropic2.tiers]
+large  = { model = "opus",   effort = "medium" }
+medium = { model = "sonnet", effort = "medium" }
+small  = { model = "haiku",  effort = "low"    }
+
+[inference.providers.anthropic2.models]
+haiku  = { id = "claude-haiku-5-5"  }
+sonnet = { id = "claude-sonnet-5-5" }
+opus   = { id = "claude-opus-5-5"   }
+
+
+[inference.providers.claude-code]
+protocol          = "claude-code"
+default-model     = "sonnet"
+effort            = "medium"
+compact-at-tokens = 200000
+
+[inference.providers.claude-code.tiers]
+large  = { model = "opus",   effort = "medium" }
+medium = { model = "sonnet", effort = "medium" }
+small  = { model = "haiku",  effort = "low"    }
+
+[inference.providers.claude-code.models]
+haiku  = { id = "claude-haiku-5-5"                      }
+sonnet = { id = "claude-sonnet-5-5"                     }
+opus   = { id = "claude-opus-5-5"                       }
+fable  = { id = "claude-fable-5-2",  effort = "medium" }
+
+
+[inference.providers.fireworks]
+protocol                   = "openai-chat-completions"
+display-name               = "Fireworks"
+auth                       = "bearer"
+api-url                    = "https://api.fireworks.ai/inference/v1/chat/completions"
+openai-service-tier        = "priority"
+openai-reasoning-effort    = "max"
+fireworks-session-affinity = true
+default-model              = "glm-flash"
+
+[inference.providers.fireworks.tiers]
+large  = "glm"
+medium = "glm-flash"
+small  = "glm-flash"
+
+[inference.providers.fireworks.models]
+glm       = { id = "accounts/fireworks/models/glm-5p3"       }
+glm-flash = { id = "accounts/fireworks/models/glm-5p3-flash" }
+
+
+[inference.providers.z-ai]
+protocol                = "openai-chat-completions"
+display-name            = "Z.ai"
+auth                    = "bearer"
+api-url                 = "https://api.z.ai/api/paas/v4/chat/completions"
+openai-reasoning-effort = "max"
+default-model           = "glm-flashx"
+
+[inference.providers.z-ai.tiers]
+medium = "glm-flashx"
+small  = "glm-flashx"
+
+[inference.providers.z-ai.models]
+glm-flashx = { id = "glm-5.3-flashx" }
+
+
+[inference.providers]
+anthropic-haiku     = { provider = "anthropic",   model = "haiku"      }
+anthropic-sonnet    = { provider = "anthropic",   model = "sonnet"     }
+anthropic-opus      = { provider = "anthropic",   model = "opus"       }
+claude-code-opus    = { provider = "claude-code", model = "opus"       }
+claude-code-sonnet  = { provider = "claude-code", model = "sonnet"     }
+fireworks-glm       = { provider = "fireworks",   model = "glm"        }
+fireworks-glm-flash = { provider = "fireworks",   model = "glm-flash"  }
+z-ai-glm-flashx     = { provider = "z-ai",        model = "glm-flashx" }
+
+
+[agent]
+alert-sound-path = "/System/Library/Sounds/Purr.aiff"
+prompt           = "{NEWLINE}{HOSTNAME} ➜ {BEGIN-UNDERLINE}{CWD-NAME}/{END-UNDERLINE}{NEWLINE}{BEGIN-GREEN}[{PROVIDER} ➜ {CONVO-TIME} @ {CONTEXT-USED}] ✨ {END-GREEN}"
+
+[agent.tab-title]
+template         = "{ACTIVITY} {PROVIDER} → {CONVO-ID}"
+
+[agent.context]
+compact-at-tokens      = 150000
+keep-recent-messages   = 10
+cold-resume-unattended = "send"
+# text each core adds to its compaction summary prompt (a longer text than Claude Code's cap is refused); "" adds
+# nothing. It applies from each agent's next start. Claude Code replaces ${CLAUDE_PROJECT_DIR}, ${CLAUDE_PLUGIN_ROOT}
+# and ${CLAUDE_PLUGIN_DATA} in it. Which [agent.context] keys apply under the claude core: docs/config-design.md, "Compaction".
+compact-instructions   = ""
+
+[tools]
+defer-mode      = "auto"
+defer-min-chars = 8000
+
+[usage]
+start-window       = false
+start-window-hours = "07:00-23:00"
+
+[harness]
+rules = []
+return-home = true
+log-level = "info"
+
+[toolbox]
+python-path = "~/.local/bin/python3.14"
+shell-path  = "/bin/zsh"
+web-reads = "report"
+env-default = [
+    "PATH", "HOME", "USER", "LOGNAME", "SHELL", "TZ",
+    "LANG", "LC_*", "__CF_USER_TEXT_ENCODING",
+    "TERM", "COLORTERM",
+    "HOMEBREW_PREFIX", "HOMEBREW_CELLAR", "HOMEBREW_REPOSITORY", "MANPATH", "INFOPATH", "FPATH", "XDG_*",
+    "CARGO_*", "RUSTUP_*", "RUST_BACKTRACE", "RUST_LOG", "UV_*",
+    "SSL_CERT_FILE", "SSL_CERT_DIR",
+    "MICA_*",
+]
+
+rules = [
+
+    { action = "deny",  op = "pty" },
+
+    { action = "deny",  op = "files-*",     path = "$(user-config)/secrets/", missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "$(user-state)/macroharness/headless/", missing="ok" },
+
+    # the emergency save's copy of the config, with the Anthropic API key in it (051143): the folder, the one kept before it, and the one a save builds; the names come from `Paths` in microharness-core's emergency.rs, and its test `the_shipped_sandbox_rules_deny_each_folder_the_save_writes` keeps them in step
+    { action = "deny",  op = "files-*",     path = "$(user-state)/emergency/", missing="ok" },
+    { action = "deny",  op = "files-*",     path = "$(user-state)/emergency.prev/", missing="ok" },
+    { action = "deny",  op = "files-*",     path = "$(user-state)/emergency.new/", missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "$(macrospace-config)/secrets/", undefined="ok", missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "/**/.microspace/secrets/" },
+    { action = "deny",  op = "files-*",     path = "/**/.macrospace/secrets/" },
+
+    { action = "deny",  op = "files-*",     path = "~/.ssh/",               missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.config/gh/",         missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/Library/Keychains/",  missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "~/.netrc",                  missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.git-credentials",        missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.cargo/credentials",      missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.cargo/credentials.toml", missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.aws/",                   missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.docker/config.json",     missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.npmrc",                  missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.pypirc",                 missing="ok" },
+    { action = "deny",  op = "files-*",     path = "~/.config/gcloud/",         missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "~/", pattern = "/\\.claude(-[^/]*)?/projects(/.*)?$" },
+
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/mail/", missing="ok", undefined="ok" },
+
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/MEMORY.md",       missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/MEMORY.local.md", missing="ok", undefined="ok" },
+
+    { action = "allow", op = "files-*",     path = "$(macrospace-config)/AGENTS.md",       missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(macrospace-config)/AGENTS.local.md", missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(macrospace-config)/MEMORY.md",       missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(macrospace-config)/MEMORY.local.md", missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(user-config)/AGENTS.md",             missing="ok" },
+    { action = "allow", op = "files-*",     path = "$(user-config)/AGENTS.local.md",       missing="ok" },
+    { action = "allow", op = "files-*",     path = "$(user-config)/MEMORY.md",             missing="ok" },
+    { action = "allow", op = "files-*",     path = "$(user-config)/MEMORY.local.md",       missing="ok" },
+
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/AGENTS.md", missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/AGENTS.local.md", missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/rules/",    missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/skills/",   missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$(microspace-config)/transfer/", missing="ok", undefined="ok" },
+    { action = "allow", op = "files-*",     path = "$/docs/",                        missing="ok" },
+    { action = "allow", op = "files-*",     path = "$/README.md",                    missing="ok" },
+    { action = "allow", op = "files-*",     path = "$/tmp/",                         missing="ok" },
+    { action = "allow", op = "files-*",     path = "$/.gitignore",                   missing="ok" },
+
+    { action = "deny",  op = "files-write", path = "$/worktrees/", pattern = "/worktrees(/[^/]+(/\\.[mM][iI][cC][rR][oO][^/][^/]?[pP][aA][cC][eE](/.*)?|/\\.[gG][iI][tT])?)?$", missing="ok" },
+    { action = "allow", op = "files-*",     path = "$/worktrees/",                   missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "$/" },
+    { action = "deny",  op = "files-write", path = "$/" },
+
+    { action = "deny",  op = "files-write", path = "$(macrospace-config)/harness.local.json", undefined="ok", missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "$(macrospace)/", undefined="ok" },
+    { action = "deny",  op = "files-write", path = "$(macrospace)/", undefined="ok" },
+
+    { action = "allow", op = "unix-sockets", path = "$/tmp/", missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "$(user-config)/rules/",          missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/skills/",         missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/safe-scripts/",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/unsafe-scripts/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/reported-scripts/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/safe-scripts.local/",     missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/unsafe-scripts.local/",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-config)/reported-scripts.local/", missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "$(user-config)/", missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "$(user-cache)/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "$(user-state)/", missing="ok" },
+
+    { action = "allow", op = "files-read",  path = "~/.config/git/config", missing="ok" },
+    { action = "allow", op = "files-read",  path = "~/.config/git/ignore", missing="ok" },
+    { action = "allow", op = "files-read",  path = "~/.local/bin/",        missing="ok" },
+    { action = "allow", op = "files-read",  path = "~/.local/share/uv/",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "~/.local/share/fx-microskills/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "~/.local/share/fx-agents/wow/", missing="ok" },
+
+    { action = "deny",  op = "files-*",     path = "/Users/"               },
+    { action = "deny",  op = "files-*",     path = "/Volumes/"             },
+    { action = "deny",  op = "files-*",     path = "/private/var/folders/" },
+    { action = "deny",  op = "files-*",     path = "/private/tmp/"         },
+    { action = "deny",  op = "files-*",     path = "/System/Volumes/Data/" },
+
+    { action = "allow", op = "files-read",  path = "/usr/"                  },
+    { action = "allow", op = "files-read",  path = "/bin/"                  },
+    { action = "allow", op = "files-read",  path = "/sbin/"                 },
+    { action = "allow", op = "files-read",  path = "/System/"               },
+    { action = "allow", op = "files-read",  path = "/Library/"              },
+    { action = "allow", op = "files-read",  path = "/opt/homebrew/",        missing="ok" },
+    { action = "allow", op = "files-read",  path = "/Applications/Xcode.app/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/ssl/",     missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/hosts",    missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/var/run/resolv.conf", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/shells",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/services", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/protocols", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/ssh/ssh_config", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/ssh/ssh_config.d/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/bashrc",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/manpaths", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/manpaths.d/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/gitconfig", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/paths",    missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/paths.d/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/profile",  missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/zshenv",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/zprofile", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/zshrc",    missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/etc/zlogin",   missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/var/db/timezone/", missing="ok" },
+    { action = "allow", op = "files-read",  path = "/private/var/select/",  missing="ok" },
+    { action = "allow", op = "files-read",  path = "/dev/"                  },
+
+    { action = "allow", op = "network", host = "api.exa.ai", port = "https" },
+
+    { action = "deny",  op = "network",     host = "platform.claude.com",       port = "*" },
+
+    { action = "allow", op = "network",     host = "9to5mac.com",               port = "https" },
+    { action = "allow", op = "network",     host = "agents.cli",                port = "https" },
+    { action = "allow", op = "network",     host = "apple.stackexchange.com",   port = "https" },
+    { action = "allow", op = "network",     host = "code.claude.com",           port = "https" },
+    { action = "allow", op = "network",     host = "developer.apple.com",       port = "https" },
+    { action = "allow", op = "network",     host = "developer.mozilla.org",     port = "https" },
+    { action = "allow", op = "network",     host = "docs.claude.com",           port = "https" },
+    { action = "allow", op = "network",     host = "docs.python.org",           port = "https" },
+    { action = "allow", op = "network",     host = "files.pythonhosted.org",    port = "https" },
+    { action = "allow", op = "network",     host = "newosxbook.com",            port = "https" },
+    { action = "allow", op = "network",     host = "pypi.org",                  port = "https" },
+    { action = "allow", op = "network",     host = "raw.githubusercontent.com", port = "https" },
+    { action = "allow", op = "network",     host = "stackoverflow.com",         port = "https" },
+
+    { action = "deny",  op = "network",     host = "github.com",                port = "*" },
+    { action = "deny",  op = "network",     host = "api.github.com",            port = "*" },
+]
+
+[toolbox.env]
+TMPDIR = { path = "$/tmp/", override = "ok" }
+UV_CACHE_DIR = { path = "$/tmp/uv-cache/", override = "ok" }
+
+[toolbox.chrome]
+enabled = true

@@ -1,0 +1,9 @@
+{
+  "format": "fx-agent",
+  "version": 1,
+  "stamp": "2026-12-14-015724+0800",
+  "name": "bli-174907-code-reviewer",
+  "role": "review",
+  "starter": "arch/2026-12-12-223501+0800",
+  "started": "2026-12-14T01:57:24+08:00"
+}

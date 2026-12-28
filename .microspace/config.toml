@@ -1,0 +1,20 @@
+format  = "fx-microspace-config"
+version = 2
+
+[toolbox]
+rules = [
+    # This repo's own write allows; the common ones (.microspace/, docs/, README.md, .gitignore, tmp/, the read-only rest) are shipped by miha
+    { action = "allow", op = "files-*",     path = "$/AGENTS.md"       },
+    { action = "allow", op = "files-*",     path = "$/pyproject.toml"  },
+    { action = "allow", op = "files-*",     path = "$/rules/"          },
+    { action = "allow", op = "files-*",     path = "$/safe-scripts/"   },
+    { action = "allow", op = "files-*",     path = "$/skills/"         },
+    { action = "allow", op = "files-*",     path = "$/tests/"          },
+    { action = "allow", op = "files-*",     path = "$/unsafe-scripts/" },
+    { action = "allow", op = "files-*",     path = "$/uv.lock"         },
+]
+
+[mail]
+# This microspace's mail, in .microspace/mail/: set up by `fx-macromail init` or `migrate`, and read by the mover at each start and restart.
+# The address other microspaces send to: lowercase letters and digits only.
+address = "misk"
