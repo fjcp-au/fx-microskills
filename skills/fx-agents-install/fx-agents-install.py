@@ -67,7 +67,6 @@ STATE_DIR:    str             = "fx-agents"
 CHECK_DATA:   str             = "--check-data"
 CHECK_LIMIT:  int             = 60
 INSTALL_WAIT: int             = 600
-USB_DIR:      str             = "usb"
 PROFILE:      re.Pattern[str] = re.compile(r"unable to install|provision|profile|not registered", re.IGNORECASE)
 LACKS_FLAG:   re.Pattern[str] = re.compile(r"unexpected argument|unrecognized arguments|unknown (?:option|argument)|no such option", re.IGNORECASE)
 UNCHECKED:    str             = f"not checked: no {CHECK_DATA} yet"
@@ -376,8 +375,8 @@ def main() -> int:
         match args:
             case _ if args.list:         return list_versions(layout)
             case _ if args.seed:         return seed(layout, args.dry_run)
-            case _ if args.serve_iphone: return serve_iphone(layout, args.minutes)
-            case _ if args.usb_iphone:   return usb_iphone(layout, args.device)
+            case _ if args.serve_iphone: return serve_iphone(layout, Path(args.serve_iphone), args.minutes)
+            case _ if args.usb_iphone:   return usb_iphone(Path(args.usb_iphone), args.device)
             case _ if args.pins or args.versions_file: return install_versions(layout, args.pins, args.versions_file, args.force, args.check)
             case _ if args.all:          return install(INSTALLABLE, layout, args.force)
             case _:                      return install(select(args.repos), layout, args.force)
@@ -397,8 +396,8 @@ def parse_args() -> argparse.Namespace:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--all",          action="store_true", help="install the latest release of every repo")
     group.add_argument("--list",         action="store_true", help="show each repo's installed version beside its latest")
-    group.add_argument("--serve-iphone", action="store_true", help="serve the latest FXIsoscope to an iPhone on the tailnet, while this runs")
-    group.add_argument("--usb-iphone",   action="store_true", help="install the latest FXIsoscope on an iPhone connected by USB cable (needs Xcode)")
+    group.add_argument("--serve-iphone", metavar="IPA", help="serve this FXIsoscope .ipa, built on this laptop, to an iPhone on the tailnet, while this runs")
+    group.add_argument("--usb-iphone",   metavar="IPA", help="install this FXIsoscope .ipa, built on this laptop, on an iPhone connected by USB cable (needs Xcode)")
     group.add_argument("--seed-last-known-good", dest="seed", action="store_true", help="make last known good, a copy of what is installed now, built from the releases' own files; production is not touched")
     parser.add_argument("--version", action="append", dest="pins", default=[], metavar="REPO=VERSION", help="install this version of the repo instead of its latest, e.g. --version macs=1.284.1; repeat it for several repos")
     parser.add_argument("--versions-file", metavar="FILE", help="install the versions this file names, one `repo = version` line each (blank lines and # comments are skipped), to put a whole suite back")
@@ -410,7 +409,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--prefix",  metavar="DIR", help="install under DIR instead of the home directory (for testing)")
     args = parser.parse_args()
 
-    if bool(args.repos) + args.all + args.list + args.serve_iphone + args.usb_iphone + args.seed + bool(args.pins or args.versions_file) != 1:
+    if bool(args.repos) + args.all + args.list + bool(args.serve_iphone) + bool(args.usb_iphone) + args.seed + bool(args.pins or args.versions_file) != 1:
         parser.error("give REPO names, or one of --all, --list, --serve-iphone, --usb-iphone, --seed-last-known-good, or --version / --versions-file (name each repo as REPO=VERSION)")
     if args.dry_run and not args.seed:
         parser.error("--dry-run goes with --seed-last-known-good")
@@ -1671,19 +1670,15 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
 
-def serve_iphone(layout: Layout, minutes: Minutes) -> int:
+def serve_iphone(layout: Layout, ipa: Path, minutes: Minutes) -> int:
     """
-    The latest FXIsoscope, its manifest and its install page, served over the tailnet only while this runs
+    The given FXIsoscope .ipa (built on this laptop, never downloaded), its manifest and its install page, served over the tailnet only while this runs
     """
     tailscale = tailscale_path()
     base      = f"https://{tailnet_host(tailscale)}{SERVE_PATH}"
     public    = layout.own / "iphone"
-    release   = Release.from_github(ISOSCOPE)
-
-    with tempfile.TemporaryDirectory(prefix="fx-agents-install-") as tmp:
-        ipa   = release.download(Path(tmp))
-        build = Build.from_ipa(ipa)
-        publish(build, ipa, public, base)
+    build     = Build.from_ipa(ipa)
+    publish(build, ipa, public, base)
     print(f"published: {build.name}")
 
     serve(public, base, build, tailscale, minutes)
@@ -1714,27 +1709,20 @@ class Phone:
         return f"{self.name} ({self.udid})"
 
 
-def usb_iphone(layout: Layout, device: str | None) -> int:
+def usb_iphone(ipa: Path, device: str | None) -> int:
     """
-    The latest FXIsoscope, downloaded and checked, then installed on an iPhone connected by cable; the .ipa is kept either way
+    The given FXIsoscope .ipa (built on this laptop, never downloaded), checked, then installed on an iPhone connected by cable
     """
-    keep = layout.own / USB_DIR
-    keep.mkdir(parents=True, exist_ok=True)
-    ipa   = Release.from_github(ISOSCOPE).download(keep)
     build = Build.from_ipa(ipa)
-    for old in keep.glob("*.ipa"):
-        if old != ipa:
-            old.unlink()
-    print(f"downloaded: {ipa}")
 
     if not (found := probe(["xcrun", "--find", "devicectl"])) or found.returncode != 0:
-        raise Failure(f"Xcode's devicectl isn't available here, so this can't install over the cable; the .ipa is kept at {ipa}: "
+        raise Failure(f"Xcode's devicectl isn't available here, so this can't install over the cable; the .ipa is at {ipa}: "
                       "install it with Apple Configurator (connect the iPhone, then add the app from that file)")
     phone = choose(connected_phones(), device)
     print(f"installing {build.name} on {phone}")
 
     if not (done := probe(["xcrun", "devicectl", "device", "install", "app", "--device", phone.identifier, str(ipa)], timeout=INSTALL_WAIT)):
-        raise Failure(f"devicectl didn't run or finish installing on {phone}; the .ipa is kept at {ipa}")
+        raise Failure(f"devicectl didn't run or finish installing on {phone}; the .ipa is at {ipa}")
     if done.returncode != 0:
         raise Failure(refusal((done.stderr or done.stdout).strip(), phone))
     print(f"installed {build.version} ({build.number}) on {phone}")

@@ -59,7 +59,7 @@ uv run ~/.config/fx-agents/skills/fx-agents-install/fx-agents-install.py --all
 | Make last known good, once             | `--seed-last-known-good` (`--dry-run` first), below                 |
 | Go back to last known good, one move   | quit FXMacroscope, run `fx-last-known-good`, below                  |
 | Put a whole suite back                 | `--versions-file FILE`: one `repo = version` line each              |
-| FXIsoscope onto the work iPhone        | `--usb-iphone` (cable) or `--serve-iphone` (tailnet), below         |
+| FXIsoscope onto the work iPhone        | `--usb-iphone IPA` (cable) or `--serve-iphone IPA`, below |
 
 - `--list` only reads, so it is the first step when unsure what an update would change
 - **It keeps no record:** `--list` and the up-to-date check look at what is installed (a program's `--version`, an app's bundle version, `uv tool list`, fx-microskills' `current`); `source` means fx-microskills is linked to a checkout (the home laptop), which is left alone, and `unknown (…)` says why a version couldn't be read
@@ -154,16 +154,17 @@ Two routes; the cable needs no Tailscale, so it is the one for the work laptop.
 
 ### By USB cable: `--usb-iphone`
 
-- It downloads the latest FXIsoscope `.ipa` from its GitHub release, checks it against `SHA256SUMS`, and installs it with `xcrun devicectl device install app`; the `.ipa` stays in `~/.local/share/fx-agents-install/usb/` (older ones there are removed)
+- `--usb-iphone IPA` takes the path of an FXIsoscope `.ipa` built on this laptop (isos keeps it in `tmp/ipa/<version>/`), checks its bundle id, and installs it with `xcrun devicectl device install app`
+- **Never downloaded:** the `.ipa`'s provisioning profile lists the family's device ids, so it is not on GitHub; there is no `SHA256SUMS` check, since the file was built here
 - **Which phone:** it lists the iPhones connected by cable (`xcrun devicectl list devices`); one is used, none is an error (connect it, unlock it, tap Trust), and several need `--device` with a name, UDID or CoreDevice identifier
-- **No Xcode** (no `xcrun devicectl`): it says so, keeps the `.ipa` and prints its path; tell the human to install that file with Apple Configurator (connect the phone, add the app from the file)
+- **No Xcode** (no `xcrun devicectl`): it says so and prints the `.ipa`'s path; tell the human to install that file with Apple Configurator (connect the phone, add the app from the file)
 - **"Unable to install" and similar:** the phone's UDID isn't in the build's provisioning profile; the error names the UDID, so the human can register it in the developer account and have a build made that includes it
 - **Never run it against a phone yourself** (testing included): the work iPhone is the human's to install from the work laptop; the tests fake `devicectl`
 
 
 ### Over the tailnet: `--serve-iphone`
 
-- `--serve-iphone` downloads the latest FXIsoscope `.ipa`, writes its install page, and serves it over the tailnet at `https://<this Mac's tailnet name>/fx-agents-install/` until `--minutes` pass (default 30); it adds that one path beside any others `tailscale serve` already has on port 443 and removes only its own afterwards
+- `--serve-iphone IPA` takes the path of a locally built FXIsoscope `.ipa` (never downloaded), writes its install page, and serves it over the tailnet at `https://<this Mac's tailnet name>/fx-agents-install/` until `--minutes` pass (default 30); it adds that one path beside any others `tailscale serve` already has on port 443 and removes only its own afterwards
 - Run it with a `timeout` longer than the minutes, e.g. `--minutes 15` with a timeout of 960 seconds; tell the human the address it prints, to open in Safari on the iPhone with Tailscale connected
 - **Why it runs its own local server:** the Mac app's Tailscale can only proxy to a local port; `tailscale serve` of a folder or file fails there ("Path serving is not supported on macOS due to sandbox restrictions"), and only the open-source `tailscaled` build can do it; so don't try to serve the files straight from a directory, or to leave the page up permanently this way
 - **It needs:** Tailscale on this Mac and the phone; the phone registered in the human's developer account and in the build's profile (iOS says only "Unable to install" otherwise)
