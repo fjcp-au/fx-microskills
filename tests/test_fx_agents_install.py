@@ -1451,6 +1451,7 @@ def test_a_missing_ipa_is_a_clear_error(world: World, flag: str, capsys: pytest.
 
 @pytest.mark.parametrize("flag", ["--serve-iphone", "--usb-iphone"])
 def test_a_file_that_is_not_a_zip_is_a_clear_error(world: World, flag: str, capsys: pytest.CaptureFixture[str]) -> None:
+    world.home.mkdir(parents=True, exist_ok=True)
     (junk := world.home / "junk.ipa").write_text("not a zip")
 
     assert world.main(flag, str(junk)) == 1
