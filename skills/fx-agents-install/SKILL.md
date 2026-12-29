@@ -59,7 +59,7 @@ uv run ~/.config/fx-agents/skills/fx-agents-install/fx-agents-install.py --all
 | Make last known good, once             | `--seed-last-known-good` (`--dry-run` first), below                 |
 | Go back to last known good, one move   | quit FXMacroscope, run `fx-last-known-good`, below                  |
 | Put a whole suite back                 | `--versions-file FILE`: one `repo = version` line each              |
-| FXIsoscope onto the work iPhone        | `--usb-iphone IPA` (cable) or `--serve-iphone IPA`, below |
+| FXIsoscope onto the work iPhone        | `--usb-iphone IPA` (cable) or `--serve-iphone IPA`, below           |
 
 - `--list` only reads, so it is the first step when unsure what an update would change
 - **It keeps no record:** `--list` and the up-to-date check look at what is installed (a program's `--version`, an app's bundle version, `uv tool list`, fx-microskills' `current`); `source` means fx-microskills is linked to a checkout (the home laptop), which is left alone, and `unknown (…)` says why a version couldn't be read

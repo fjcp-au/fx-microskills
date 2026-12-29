@@ -158,12 +158,8 @@ class Entry:
 
     def asset(self, version: Version, names: frozenset[AssetName]) -> AssetName | None:
         """
-        The asset's name, as the design's table gives it; an .ipa's also carries its build number
+        The asset's name, as the design's table gives it
         """
-        if self.kind is Kind.IPA:
-            pattern = re.compile(rf"{self.app}-{re.escape(version)}-[\w.]+\.ipa")
-            return max((n for n in names if pattern.fullmatch(n)), default=None)
-
         wanted = {
             Kind.RUST:   f"{self.repo}-{version}-{TARGET}.tar.gz",
             Kind.APP:    f"{self.app}-{version}.zip",
@@ -428,7 +424,7 @@ def select(names: list[str]) -> list[Entry]:
     if unknown := [n for n in names if n not in by_name]:
         raise Failure(f"unknown repo {', '.join(unknown)}; choose from {', '.join(e.code for e in INSTALLABLE)}")
     if ISOSCOPE in (chosen := [by_name[n] for n in names]):
-        raise Failure(f"{ISOSCOPE.repo} goes to an iPhone, not this Mac: use --usb-iphone or --serve-iphone")
+        raise Failure(f"{ISOSCOPE.repo} goes to an iPhone, not this Mac: use --usb-iphone IPA or --serve-iphone IPA")
     return chosen
 
 
@@ -1638,13 +1634,18 @@ class Build:
 
     @classmethod
     def from_ipa(cls, ipa: Path) -> Self:
-        with zipfile.ZipFile(ipa) as archive:
-            names = archive.namelist()
-            if not (plists := [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]):
-                raise Failure(f"{ipa.name} has no app in it")
-            info  = plistlib.loads(archive.read(plists[0]))
-            icons = sorted(n for n in names if re.fullmatch(r"Payload/[^/]+\.app/AppIcon[^/]*\.png", n))
-            icon  = archive.read(icons[-1]) if icons else None
+        try:
+            with zipfile.ZipFile(ipa) as archive:
+                names = archive.namelist()
+                if not (plists := [n for n in names if re.fullmatch(r"Payload/[^/]+\.app/Info\.plist", n)]):
+                    raise Failure(f"{ipa.name} has no app in it")
+                info  = plistlib.loads(archive.read(plists[0]))
+                icons = sorted(n for n in names if re.fullmatch(r"Payload/[^/]+\.app/AppIcon[^/]*\.png", n))
+                icon  = archive.read(icons[-1]) if icons else None
+        except OSError as error:
+            raise Failure(f"can't read the .ipa {ipa}: {error.strerror or error}") from error
+        except zipfile.BadZipFile as error:
+            raise Failure(f"{ipa} is not an .ipa (not a zip file)") from error
         if info.get("CFBundleIdentifier") != BUNDLE_ID:
             raise Failure(f"{ipa.name} is {info.get('CFBundleIdentifier')!r}, not {BUNDLE_ID}")
         return cls(ipa.name, str(info["CFBundleShortVersionString"]), str(info["CFBundleVersion"]), ipa.stat().st_size, icon)

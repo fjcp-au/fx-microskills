@@ -1143,7 +1143,7 @@ def test_repo_names_do_not_mix_with_named_versions(world: World) -> None:
 
 def test_refuses_to_install_the_iphone_app_here(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     assert world.main("isos") == 1
-    assert "--usb-iphone or --serve-iphone" in capsys.readouterr().err
+    assert "--usb-iphone IPA or --serve-iphone IPA" in capsys.readouterr().err
 
 
 def listing(out: str) -> dict[str, list[str]]:
@@ -1308,7 +1308,7 @@ def test_without_a_prefix_it_uses_the_home_directory(world: World, monkeypatch: 
 
 # MARK: The iPhone
 
-def iphone_release(world: World, **kwargs: Any) -> bytes:
+def iphone_build(world: World, **kwargs: Any) -> bytes:
     data = ipa(**kwargs)
     world.ipa_file = world.home / "tmp/ipa/1.9.0" / "FXIsoscope-1.9.0-42.ipa"
     world.ipa_file.parent.mkdir(parents=True)
@@ -1319,8 +1319,8 @@ def iphone_release(world: World, **kwargs: Any) -> bytes:
     return data
 
 
-def test_serves_the_latest_build_to_the_iphone(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    data   = iphone_release(world)
+def test_serves_the_given_build_to_the_iphone(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    data   = iphone_build(world)
     public = world.home / ".local/share/fx-agents-install/iphone"
     (public / "builds").mkdir(parents=True)
     (public / "builds" / "FXIsoscope-1.0.0-1.ipa").write_bytes(b"old")
@@ -1361,7 +1361,7 @@ def request(mod: ModuleType, public: Path, path: str) -> str:
 
 
 def test_the_handler_serves_the_manifest_as_xml_and_lists_nothing(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world, icon=False)
+    iphone_build(world, icon=False)
     assert world.main("--serve-iphone", str(world.ipa_file)) == 0
     public = world.home / ".local/share/fx-agents-install/iphone"
 
@@ -1382,7 +1382,7 @@ def test_listen_binds_the_loopback_port(world: World, monkeypatch: pytest.Monkey
 
 
 def test_stops_on_ctrl_c(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.interrupt = True
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 0
@@ -1395,7 +1395,7 @@ def test_serve_mount_names_the_port_and_only_this_path(world: World) -> None:
 
 
 def test_fails_when_tailscale_serve_is_refused(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     real = world.run
 
     def refuse(command: list[str], env: dict[str, str] | None = None) -> str:
@@ -1411,7 +1411,7 @@ def test_fails_when_tailscale_serve_is_refused(world: World, monkeypatch: pytest
 
 
 def test_fails_when_the_manifest_isnt_xml(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.curl = {}
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
@@ -1420,7 +1420,7 @@ def test_fails_when_the_manifest_isnt_xml(world: World, capsys: pytest.CaptureFi
 
 
 def test_fails_when_the_ipa_isnt_whole(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.curl = {k: v if k.endswith(".plist") else "content-length: 3\n" for k, v in world.curl.items()}
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
@@ -1428,17 +1428,33 @@ def test_fails_when_the_ipa_isnt_whole(world: World, capsys: pytest.CaptureFixtu
 
 
 def test_refuses_another_apps_ipa(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world, bundle_id="com.example.other")
+    iphone_build(world, bundle_id="com.example.other")
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
     assert "not au.fjcp.fx-isoscope" in capsys.readouterr().err
 
 
 def test_refuses_an_ipa_without_an_app(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world, app=False)
+    iphone_build(world, app=False)
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
     assert "has no app in it" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["--serve-iphone", "--usb-iphone"])
+def test_a_missing_ipa_is_a_clear_error(world: World, flag: str, capsys: pytest.CaptureFixture[str]) -> None:
+    missing = world.home / "nowhere.ipa"
+
+    assert world.main(flag, str(missing)) == 1
+    assert f"can't read the .ipa {missing}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("flag", ["--serve-iphone", "--usb-iphone"])
+def test_a_file_that_is_not_a_zip_is_a_clear_error(world: World, flag: str, capsys: pytest.CaptureFixture[str]) -> None:
+    (junk := world.home / "junk.ipa").write_text("not a zip")
+
+    assert world.main(flag, str(junk)) == 1
+    assert f"{junk} is not an .ipa" in capsys.readouterr().err
 
 
 def test_needs_tailscale(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -1459,14 +1475,14 @@ def test_finds_tailscale_in_its_app(world: World, monkeypatch: pytest.MonkeyPatc
 
 @pytest.mark.parametrize("status", [None, "not json", '{"Self": {}}'])
 def test_needs_a_connected_tailnet(world: World, status: str | None, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.tailscale = status
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
 
 
 def test_says_when_the_port_is_taken(world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.port_free = False
 
     assert world.main("--serve-iphone", str(world.ipa_file)) == 1
@@ -2011,7 +2027,7 @@ def installs(world: World) -> list[list[str]]:
 
 
 def test_installs_the_latest_build_on_the_one_iphone_on_the_cable(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    data = iphone_release(world)
+    data = iphone_build(world)
     plug_in(world, device(), device(kind="iPad", identifier="ID-2"), device(transport="localNetwork", identifier="ID-3"))
 
     assert world.main("--usb-iphone", str(world.ipa_file)) == 0
@@ -2027,7 +2043,7 @@ def test_installs_the_latest_build_on_the_one_iphone_on_the_cable(world: World, 
 
 
 def test_without_xcode_it_keeps_the_ipa_and_points_to_apple_configurator(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.xcode = False
     plug_in(world, device())
 
@@ -2041,7 +2057,7 @@ def test_without_xcode_it_keeps_the_ipa_and_points_to_apple_configurator(world: 
 
 @pytest.mark.parametrize("wanted", ["Work phone", "00008110-BBBB", "ID-2"])
 def test_device_picks_one_of_several_by_name_udid_or_identifier(world: World, wanted: str) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device(), device(name="Work phone", udid="00008110-BBBB", identifier="ID-2"))
 
     assert world.main("--usb-iphone", str(world.ipa_file), "--device", wanted) == 0
@@ -2050,7 +2066,7 @@ def test_device_picks_one_of_several_by_name_udid_or_identifier(world: World, wa
 
 
 def test_several_iphones_need_a_choice(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device(), device(name="Work phone", udid="00008110-BBBB", identifier="ID-2"))
 
     assert world.main("--usb-iphone", str(world.ipa_file)) == 1
@@ -2061,7 +2077,7 @@ def test_several_iphones_need_a_choice(world: World, capsys: pytest.CaptureFixtu
 
 
 def test_an_unknown_device_names_what_is_connected(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device())
 
     assert world.main("--usb-iphone", str(world.ipa_file), "--device", "nope") == 1
@@ -2071,7 +2087,7 @@ def test_an_unknown_device_names_what_is_connected(world: World, capsys: pytest.
 
 @pytest.mark.parametrize("argv, said", [([], "no iPhone is connected by cable"), (["--device", "x"], "connected: none")])
 def test_no_iphone_on_the_cable_is_a_clear_error(world: World, capsys: pytest.CaptureFixture[str], argv: list[str], said: str) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device(kind="iPad"), device(transport="localNetwork"))
 
     assert world.main("--usb-iphone", str(world.ipa_file), *argv) == 1
@@ -2082,7 +2098,7 @@ def test_no_iphone_on_the_cable_is_a_clear_error(world: World, capsys: pytest.Ca
 @pytest.mark.parametrize("listing, said", [((1, "", "no CoreDevice service\n"), "couldn't list the devices: no CoreDevice service"),
                                            (None, "couldn't list the devices: it did not run")])
 def test_a_device_list_that_fails_is_reported(world: World, capsys: pytest.CaptureFixture[str], listing: Any, said: str) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.listing = listing
 
     assert world.main("--usb-iphone", str(world.ipa_file)) == 1
@@ -2092,7 +2108,7 @@ def test_a_device_list_that_fails_is_reported(world: World, capsys: pytest.Captu
 
 @pytest.mark.parametrize("text", ["not json", '{"result": {}}', '{"result": {"devices": 5}}', '{"result": {"devices": [5]}}'])
 def test_a_device_list_in_an_unexpected_form_is_reported(world: World, capsys: pytest.CaptureFixture[str], text: str) -> None:
-    iphone_release(world)
+    iphone_build(world)
     world.listing = (0, text, "")
 
     assert world.main("--usb-iphone", str(world.ipa_file)) == 1
@@ -2109,7 +2125,7 @@ def test_a_phone_with_few_details_still_has_a_name_and_udid() -> None:
 
 @pytest.mark.parametrize("install", [(1, "", "ERROR: Unable to Install “FXIsoscope”\n"), (1, "profile doesn't include this device", "")])
 def test_a_phone_missing_from_the_provisioning_profile_is_named_by_its_udid(world: World, capsys: pytest.CaptureFixture[str], install: Any) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device())
     world.install = install
 
@@ -2121,7 +2137,7 @@ def test_a_phone_missing_from_the_provisioning_profile_is_named_by_its_udid(worl
 
 
 def test_another_install_failure_shows_what_devicectl_said(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device())
     world.install = (1, "", "the device is locked")
 
@@ -2133,7 +2149,7 @@ def test_another_install_failure_shows_what_devicectl_said(world: World, capsys:
 
 
 def test_an_install_that_does_not_finish_is_reported(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world)
+    iphone_build(world)
     plug_in(world, device())
     world.install = None
 
@@ -2143,7 +2159,7 @@ def test_an_install_that_does_not_finish_is_reported(world: World, capsys: pytes
 
 
 def test_a_build_that_is_not_fxisoscope_is_refused_before_any_phone_is_asked(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    iphone_release(world, bundle_id="com.example.other")
+    iphone_build(world, bundle_id="com.example.other")
     plug_in(world, device())
 
     assert world.main("--usb-iphone", str(world.ipa_file)) == 1
